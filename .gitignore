@@ -13,3 +13,9 @@ __pycache__/
 
 # pkl files
 *.pkl
+
+# json files
+*.json
+
+# egg-info files
+*.egg-info/
