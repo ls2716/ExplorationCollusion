@@ -47,7 +47,7 @@ def produce_combined_regret_dataframe(agent_name, case, method, no_samples=None,
         base_dir = os.path.dirname(os.path.abspath(__file__))
 
     samples_filepath_template = os.path.join(base_dir, "../samples/{agent_name}_samples.csv")
-    results_filepath_template = os.path.join(base_dir, "../tuning/{agent_name}/noise_{noise_level}/evaluation_results.csv")
+    results_filepath_template = os.path.join(base_dir, "../tuning_contabo/{agent_name}/noise_{noise_level}/evaluation_results.csv")
 
     methods = {
         "squared": lambda x, w: np.sqrt((x**2 * w).sum() / sum(w)),

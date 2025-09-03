@@ -31,6 +31,12 @@ cases_dict = {
 stds = ["0", "0.001", "0.005", "0.01", "0.02", "0.05", "0.1"]
 corrs = ["0.0"]
 
+naming_dict = {
+    "eps": "SW-$\\varepsilon$-U",
+    "ucb": "SW-UCB-U",
+    "uts": "SW-UTS"
+}
+
 
 def load_case(name):
     print("==================================================")
@@ -63,29 +69,28 @@ def compute_avergage_margins(result, c):
 
     # Compute the average margin for each simulation
     margins = (all_prices - c)   # Shape: (no_sims, iterations, n_agents)
+    
     avg_margins_per_episode = margins.mean(axis=1)
-    std_margins_per_episode = margins.std(axis=1)
+    avg_margins = avg_margins_per_episode.mean(axis=0)/nash_margin
+    se_avg_margins = avg_margins_per_episode.std(axis=0)/np.sqrt(no_sims)/nash_margin
+    sd_margins = margins.std(axis=(0, 1))/nash_margin
 
-    avg_margins = avg_margins_per_episode.mean(axis=0)
-    std_avg_margins = avg_margins_per_episode.std(axis=0)
-    std_margins = margins.std(axis=(0, 1))
-
-    # Compute the accuracy of avge margins
-    margin_accuracy = std_avg_margins / np.sqrt(no_sims)
-
-    # Compute average rewards
-    avg_rewards = all_rewards.mean(axis=(0,1))
-    std_rewards = all_rewards.std(axis=(0,1))
+    avg_rewards_per_episode = all_rewards.mean(axis=1)
+    avg_rewards = avg_rewards_per_episode.mean(axis=0)/nash_reward
+    se_avg_rewards = avg_rewards_per_episode.std(axis=0)/np.sqrt(no_sims)/nash_reward
+    sd_rewards = all_rewards.std(axis=(0,1))/nash_reward
 
 
     return {
-        "Average margins": (avg_margins-nash_margin)/nash_margin,
-        "Std of margins": std_margins/nash_margin,
-        "Std of mean of average margins": margin_accuracy/nash_margin,
-        "Average rewards": avg_rewards,
-        "Std of rewards": std_rewards,
+        "avg_margins": avg_margins,
+        "se_avg_margins": se_avg_margins,
+        "sd_margins": sd_margins,
+        "avg_rewards": avg_rewards,
+        "se_avg_rewards": se_avg_rewards,
+        "sd_rewards": sd_rewards,
+        "nash_margin": nash_margin,
+        "nash_reward": nash_reward,
     }
-
 
 def analyse_case(name):
     print("==================================================")
@@ -104,50 +109,69 @@ def analyse_case(name):
     )
     c = PARAMS["c"]
 
+    print("Nash margin:", nash_price - c)
+    print("Discretisation step:", 1/100/(nash_price - c))
+
     # Analyse results
     margin_results = {}
     for (std, corr), result in all_results.items():
         margin_results[(std, corr)] = compute_avergage_margins(result, c)
 
-    # print(margin_results)
-
-    # Accumulate average results in a list
-    stds_values = []
-    avg_margins = []
-    std_margins = []
-    avg_rewards = []
-    std_rewards = []
-    for std in stds:
-        stds_values.append(float(std))
-        avg_margins.append(margin_results[(std, "0.0")]["Average margins"][0])
-        std_margins.append(margin_results[(std, "0.0")]["Std of margins"][0])
-        avg_rewards.append(margin_results[(std, "0.0")]["Average rewards"][0])
-        std_rewards.append(margin_results[(std, "0.0")]["Std of rewards"][0])
-
     
+
+    # Collate the results fro corr=0.0
+    std_values = []
+    avg_margin_values = []
+    sd_margin_values = []
+    se_avg_margin_values = []
+    avg_reward_values = []
+    se_avg_reward_values = []
+    sd_reward_values = []
+
+    for std in stds:
+        std_values.append(float(std))
+        avg_margin_values.append(margin_results[(std, "0.0")]["avg_margins"][0])
+        sd_margin_values.append(margin_results[(std, "0.0")]["sd_margins"][0])
+        se_avg_margin_values.append(margin_results[(std, "0.0")]["se_avg_margins"][0])
+        avg_reward_values.append(margin_results[(std, "0.0")]["avg_rewards"][0])
+        sd_reward_values.append(margin_results[(std, "0.0")]["sd_rewards"][0])
+        se_avg_reward_values.append(margin_results[(std, "0.0")]["se_avg_rewards"][0])
+
+
     return {
-        "stds": stds_values,
-        "Average margins": avg_margins,
-        "Std of margins": std_margins,
-        "Average rewards": avg_rewards,
-        "Std of rewards": std_rewards,
-        "Nash price": nash_price,
-        "Nash reward": nash_reward,
+        "stds": np.array(std_values),
+        "avg_margins": np.array(avg_margin_values),
+        "sd_margins": np.array(sd_margin_values),
+        "se_avg_margins": np.array(se_avg_margin_values),
+        "avg_rewards": np.array(avg_reward_values),
+        "sd_rewards": np.array(sd_reward_values),
+        "se_avg_rewards": np.array(se_avg_reward_values),
+        "nash_margin": nash_price - c,
+        "nash_reward": nash_reward,
     }
 
 
 def plot_results_by_case(results_by_case):
     "Plot average margins and rewards for all cases"
+
+    # Increase the font size for better readability
+    plt.rcParams.update({'font.size': 19})
     plt.figure()
     for case_name, results in results_by_case.items():
         plt.plot(
             results["stds"],
-            results["Average margins"],
+            results["avg_margins"],
             marker="o",
-            label=case_name,
+            label=naming_dict[case_name],
         )
-    plt.xlabel("Standard deviation of noise")
-    plt.ylabel("Average margin (relative to Nash margin)")
+        plt.fill_between(
+            results["stds"],
+            results["avg_margins"] - results["se_avg_margins"],
+            results["avg_margins"] + results["se_avg_margins"],
+            alpha=0.2
+        )
+    plt.xlabel("$\\sigma$")
+    plt.ylabel("Average Margin")
     plt.legend()
     plt.grid()
     plt.tight_layout()
@@ -160,15 +184,18 @@ def plot_results_by_case(results_by_case):
     for case_name, results in results_by_case.items():
         plt.plot(
             results["stds"],
-            results["Average rewards"],
+            results["avg_rewards"],
             marker="o",
-            label=case_name,
+            label=naming_dict[case_name],
         )
-    # Mark the Nash reward
-    nash_reward = list(results_by_case.values())[0]["Nash reward"]
-    plt.axhline(y=nash_reward, color="r", linestyle="--", label="Nash Reward")
-    plt.xlabel("Standard deviation of noise")
-    plt.ylabel("Average reward")
+        plt.fill_between(
+            results["stds"],
+            results["avg_rewards"] - results["se_avg_rewards"],
+            results["avg_rewards"] + results["se_avg_rewards"],
+            alpha=0.2
+        )
+    plt.xlabel("$\\sigma$")
+    plt.ylabel("Average Reward")
     plt.legend()
     plt.grid()
     plt.tight_layout()
@@ -181,17 +208,67 @@ def plot_results_by_case(results_by_case):
     for case_name, results in results_by_case.items():
         plt.plot(
             results["stds"],
-            results["Std of margins"],
+            results["sd_margins"],
             marker="o",
-            label=case_name,
+            label=naming_dict[case_name],
         )
-    plt.xlabel("Standard deviation of noise")
-    plt.ylabel("Std of margin (relative to Nash margin)")
+    plt.xlabel("$\\sigma$")
+    plt.ylabel("Std of Margin")
     plt.legend()
     plt.grid()
     plt.tight_layout()
     plt.savefig("../competition_analysis_1/std_of_margins_all_cases.png")
     # plt.show()
+    plt.close()
+
+
+    # Plot all together on a single suplot with three columns
+    fig, axs = plt.subplots(1, 3, figsize=(17, 5))
+    for case_name, results in results_by_case.items():
+        axs[0].plot(
+            results["stds"],
+            results["avg_margins"],
+            marker="o",
+            label=naming_dict[case_name],
+        )
+        axs[0].fill_between(
+            results["stds"],
+            results["avg_margins"] - results["se_avg_margins"],
+            results["avg_margins"] + results["se_avg_margins"],
+            alpha=0.2
+        )
+        axs[1].plot(
+            results["stds"],
+            results["sd_margins"],
+            marker="o",
+            label=naming_dict[case_name],
+        )
+        axs[2].plot(
+            results["stds"],
+            results["avg_rewards"],
+            marker="o",
+            label=naming_dict[case_name],
+        )
+        axs[2].fill_between(
+            results["stds"],
+            results["avg_rewards"] - results["se_avg_rewards"],
+            results["avg_rewards"] + results["se_avg_rewards"],
+            alpha=0.2
+        )
+    axs[0].set_xlabel("$\\sigma$")
+    axs[0].set_ylabel("Average Margin")
+    axs[0].legend()
+    axs[0].grid()
+    axs[1].set_xlabel("$\\sigma$")
+    axs[1].set_ylabel("SD of Margin")
+    axs[1].legend()
+    axs[1].grid()   
+    axs[2].set_xlabel("$\\sigma$")
+    axs[2].set_ylabel("Average Reward")
+    axs[2].legend()
+    axs[2].grid()
+    plt.tight_layout()
+    plt.savefig("../competition_analysis_1/summary_all_cases_comp_1_stat.png")
     plt.close()
         
 

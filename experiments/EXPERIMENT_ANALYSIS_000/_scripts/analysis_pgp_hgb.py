@@ -83,7 +83,7 @@ def relabel_axis_ticks(ax, scaler, feature_idx, type, axis="x"):
 if __name__ == "__main__":
     # DEFINITION OF ANALYSIS PARAMETERS
     agent_name = "uts"  # Change to "epsilon_greedy" for Epsilon-Greedy agent
-    case = "nonstationary"
+    case = "average"
     method = "squared"
     no_samples = 2056  # Number of samples to evaluate
 
@@ -159,7 +159,7 @@ if __name__ == "__main__":
         relabel_axis_ticks(disp.axes_[0,0], scaler, feature2, feature2_type, axis="y")
 
     plt.tight_layout()
-    output_dir = "../pgp_analysis/"
+    output_dir = "../pgp_analysis_contabo/"
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(
         output_dir, f"pdp_hgb_{agent_name}_{case}_{method}.png"

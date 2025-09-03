@@ -33,8 +33,6 @@ corrs = ["-0.8", "0.0", "0.8"]
 
 
 def load_case(name):
-    print("==================================================")
-    print(f"Analysing case '{name}'")
     all_results = {}
     for std in stds:
         for corr in corrs:
@@ -52,7 +50,7 @@ def load_case(name):
     return all_results
 
 
-def compute_avergage_margins(result, c):
+def compute_average_margins(result, c):
     all_prices = result[0]
     all_rewards = result[1]
     nash_price = result[2]
@@ -61,28 +59,39 @@ def compute_avergage_margins(result, c):
 
     nash_margin = nash_price - c
 
-    # Compute the average margin for each simulation
     margins = (all_prices - c)   # Shape: (no_sims, iterations, n_agents)
+    # Compute average margin per episode and SE of the average margin
     avg_margins_per_episode = margins.mean(axis=1)
-    std_margins_per_episode = margins.std(axis=1)
+    avg_margins = avg_margins_per_episode.mean(axis=0)/nash_margin
+    se_avg_margins = avg_margins_per_episode.std(axis=0)/np.sqrt(no_sims)/nash_margin
 
-    avg_margins = avg_margins_per_episode.mean(axis=0)
-    std_avg_margins = avg_margins_per_episode.std(axis=0)
-    std_margins = margins.std(axis=(0, 1))
+    # Compute SD of margins 
+    sd_margins = margins.std(axis=(0, 1))/nash_margin
 
-    # Compute the accuracy of avge margins
-    margin_accuracy = std_avg_margins / np.sqrt(no_sims)
+    # Compute average reward per episode and SE of the average reward
+    avg_rewards_per_episode = all_rewards.mean(axis=1)
+    avg_rewards = avg_rewards_per_episode.mean(axis=0)/nash_reward
+    se_avg_rewards = avg_rewards_per_episode.std(axis=0)/(np.sqrt(no_sims)*nash_reward)
 
-    # Compute correlation of margins between agents
+    # Compute correlation fo margins 
     correlations = np.corrcoef(margins.reshape(no_sims*iterations, n_agents).T)
+    avg_correlation = correlations[0, 1]
 
-
-    return {
-        "Average margins": (avg_margins-nash_margin)/nash_margin,
-        "Std of margins": std_margins/nash_margin,
-        "Std of mean of average margins": margin_accuracy/nash_margin,
-        "Correlations of margins between agents": correlations[0,1],
+    # Return results as a dictionary
+    results = {
+        "avg_margins": avg_margins,
+        "se_avg_margins": se_avg_margins,
+        "sd_margins": sd_margins,
+        "avg_rewards": avg_rewards,
+        "se_avg_rewards": se_avg_rewards,
+        "avg_correlation": avg_correlation,
+        "nash_margin": nash_margin,
+        "nash_reward": nash_reward,
     }
+
+
+    return results
+
 
 
 def analyse_case(name):
@@ -92,6 +101,7 @@ def analyse_case(name):
     if name not in cases_dict:
         raise ValueError(f"Case '{name}' not found in cases definition.")
     all_results = load_case(name)
+    print(f"Loaded all results for case '{name}'")
 
     output_dir = f"../competition_analysis_2/{name}/"
     os.makedirs(output_dir, exist_ok=True)
@@ -103,169 +113,174 @@ def analyse_case(name):
     c = PARAMS["c"]
 
     # Analyse results
-    margin_results = {}
+    case_results = {}
     for (std, corr), result in all_results.items():
-        margin_results[(std, corr)] = compute_avergage_margins(result, c)
-
-    # Plot results - average margins of agent 0 as a function of std
-    # Separate lines for different correlations
-    plt.figure()
-    for corr in corrs:
-        std_values = []
-        avg_margin_values = []
-        std_margin_values = []
-        avg_margin_std_values = []
-        for std in stds:
-            if (std, corr) in margin_results:
-                std_values.append(float(std))
-                avg_margin_values.append(
-                    margin_results[(std, corr)]["Average margins"][0]
-                )
-                avg_margin_std_values.append(
-                    margin_results[(std, corr)]["Std of mean of average margins"][0]
-                )
-        plt.errorbar(
-            std_values,
-            avg_margin_values,
-            yerr=avg_margin_std_values,
-            label=f"corr={corr}",
-            capsize=5,
-            marker="o",
-        )
-    plt.xlabel("Standard Deviation of Noise")
-    plt.ylabel("Average Margin")
-    plt.legend()
-    plt.grid()
-    plt.savefig(os.path.join(output_dir, "average_margins_agent_vs_std.png"))
-    # plt.show()
-    plt.close()
-
-    # Plot std of margins of agent 0 as a function of std
-    # Separate lines for different correlations
-    plt.figure()
-    for corr in corrs:
-        std_values = []
-        std_margin_values = []
-        for std in stds:
-            if (std, corr) in margin_results:
-                std_values.append(float(std))
-                std_margin_values.append(
-                    margin_results[(std, corr)]["Std of margins"][0]
-                )
-        plt.plot(
-            std_values,
-            std_margin_values,
-            label=f"corr={corr}",
-            marker="o",
-        )
-    plt.xlabel("Standard Deviation of Noise")
-    plt.ylabel("Std of Margin")
-    plt.legend()
-    plt.grid()
-    plt.savefig(os.path.join(output_dir, "std_of_margins_agent_vs_std.png"))
-    # plt.show()
-    plt.close()
-
-    # Plot correlations of margins between agents as a function of std
-    corrs_values = []
-    for corr in corrs:
-        std_values = []
-        corr_margin_values = []
-        for std in stds:
-            if (std, corr) in margin_results:
-                std_values.append(float(std))
-                corr_margin_values.append(
-                    margin_results[(std, corr)]["Correlations of margins between agents"]
-                )
-        plt.plot(
-            std_values,
-            corr_margin_values,
-            label=f"corr={corr}",
-            marker="o",
-        )
-    plt.xlabel("Standard Deviation of Noise")
-    plt.ylabel("Correlation of Margins between Agents")
-    plt.legend()
-    plt.grid()
-    plt.savefig(os.path.join(output_dir, "correlation_of_margins_between_agents_vs_std.png"))
-    # plt.show()
-    plt.close()
+        case_results[(std, corr)] = compute_average_margins(result, c)
 
 
-    # Return the margin results for corr = 0.0 as a dictionary
-    avg_margins = []
-    std_margins = []
-    corr_margin_values = []
-    for std in stds:
-        avg_margins.append(margin_results[(std, "0.0")]["Average margins"][0])
-        std_margins.append(margin_results[(std, "0.0")]["Std of margins"][0])
-        corr_margin_values.append(margin_results[(std, "0.0")]["Correlations of margins between agents"])
-    
-    return {
-        "stds": [float(s) for s in stds],
-        "Average margins": avg_margins,
-        "Std of margins": std_margins,
-        "Correlations of margins between agents": corr_margin_values,
-        "Nash price": nash_price,
-        "Nash reward": nash_reward,
+    return case_results
+
+
+
+def plot_summary_margins_vs_corr_and_noise(results_by_case):
+    # Create a single subplot with average margins for all cases
+    # With separate lines for different noise correlations
+    plt.rcParams.update({'font.size': 19})
+    plt.subplots(1, 3, figsize=(17, 5))
+
+    naming_dict = {
+        "eps_vs_eps": "SW-$\\varepsilon$-U vs SW-$\\varepsilon$-U",
+        "ucb_vs_ucb": "SW-UCB-U vs SW-UCB-U",
+        "uts_vs_uts": "SW-UTS vs SW-UTS",
     }
 
-
-def plot_results_by_case(results_by_case):
-    plt.figure()
-    for case_name, results in results_by_case.items():
-        plt.plot(
-            results["stds"],
-            results["Average margins"],
-            label=case_name,
-            marker="o",
-        )
-    plt.xlabel("Standard Deviation of Noise")
-    plt.ylabel("Average Margin")
-    plt.legend()
-    plt.grid()
-    plt.savefig("../competition_analysis/average_margins_all_cases_vs_std.png")
+    for i, (case_name, results) in enumerate(results_by_case.items()):
+        ax = plt.subplot(1, 3, i+1)
+        for corr in corrs:
+            std_values = []
+            avg_margin_values = []
+            se_avg_margin_values = []
+            for std in stds:
+                if (std, corr) in results:
+                    std_values.append(float(std))
+                    avg_margin_values.append(
+                        results[(std, corr)]["avg_margins"][0]
+                    )
+                    se_avg_margin_values.append(
+                        results[(std, corr)]["se_avg_margins"][0]
+                    )
+            # Plot average with shaded SE area
+            ax.plot(
+                std_values,
+                avg_margin_values,
+                label=f"$\\rho$={corr}",
+                marker="o",
+            )
+            ax.fill_between(
+                std_values,
+                np.array(avg_margin_values) - np.array(se_avg_margin_values),
+                np.array(avg_margin_values) + np.array(se_avg_margin_values),
+                alpha=0.2
+            )
+        ax.set_title(naming_dict[case_name])
+        ax.set_xlabel("$\\sigma$")
+        if i == 0:
+            ax.set_ylabel("Average Margin")
+        ax.legend()
+        ax.grid()
+    plt.tight_layout()
+    plt.savefig("../competition_analysis_2/summary_margins_with_correlations.png")
     # plt.show()
     plt.close()
 
-    plt.figure()
-    for case_name, results in results_by_case.items():
-        plt.plot(
-            results["stds"],
-            results["Std of margins"],
-            label=case_name,
+
+def plot_summary_all_cases(case_results):
+    # Create a single subplot with average margins for all cases
+    # With separate lines for different noise correlations
+    plt.rcParams.update({'font.size': 19})
+
+    naming_dict = {
+        "eps_vs_eps": "SW-$\\varepsilon$-U",
+        "ucb_vs_ucb": "SW-UCB-U",
+        "uts_vs_uts": "SW-UTS",
+    }
+
+    # Plot average margins, stds, correlations and rewards on 2 rows and 2 columns
+    fig, axs = plt.subplots(2, 2, figsize=(15, 10))
+    # Plot the results for zero correlation only
+    corr = "0.0"
+    # Plot the average margins
+    for i, (case_name, results) in enumerate(case_results.items()):
+        std_values = []
+        avg_margin_values = []
+        se_avg_margin_values = []
+        std_margin_values = []
+        corr_values = []
+        avg_reward_values = []
+        se_avg_reward_values = []
+        for std in stds:
+            if (std, corr) in results:
+                std_values.append(float(std))
+                avg_margin_values.append(
+                    results[(std, corr)]["avg_margins"][0]
+                )
+                se_avg_margin_values.append(
+                    results[(std, corr)]["se_avg_margins"][0]
+                )
+                std_margin_values.append(
+                    results[(std, corr)]["sd_margins"][0]
+                )
+                corr_values.append(
+                    results[(std, corr)]["avg_correlation"]
+                )
+                avg_reward_values.append(
+                    results[(std, corr)]["avg_rewards"][0]
+                )
+                se_avg_reward_values.append(
+                    results[(std, corr)]["se_avg_margins"][0]
+                )
+
+        avg_margin_values = np.array(avg_margin_values)
+        se_avg_margin_values = np.array(se_avg_margin_values)
+        std_margin_values = np.array(std_margin_values)
+        corr_values = np.array(corr_values)
+        avg_reward_values = np.array(avg_reward_values)
+        se_avg_margin_values = np.array(se_avg_margin_values)
+
+
+        axs[0, 0].plot(
+            std_values,
+            avg_margin_values,
+            label=naming_dict[case_name],
             marker="o",
         )
-    plt.xlabel("Standard Deviation of Noise")
-    plt.ylabel("Std of Margin")
-    plt.legend()
-    plt.grid()
-    plt.savefig("../competition_analysis/std_of_margins_all_cases_vs_std.png")
-    # plt.show()
-    plt.close()
-
-    plt.figure()
-    for case_name, results in results_by_case.items():
-        plt.plot(
-            results["stds"],
-            results["Correlations of margins between agents"],
-            label=case_name,
+        axs[0, 0].fill_between(
+            std_values,
+            np.array(avg_margin_values) - np.array(se_avg_margin_values),
+            np.array(avg_margin_values) + np.array(se_avg_margin_values),
+            alpha=0.2
+        )
+        axs[0, 1].plot(
+            std_values,
+            std_margin_values,
+            label=naming_dict[case_name],
             marker="o",
         )
-    plt.xlabel("Standard Deviation of Noise")
-    plt.ylabel("Correlation of Margins between Agents")
-    plt.legend()
-    plt.grid()
-    plt.savefig("../competition_analysis/correlation_of_margins_between_agents_all_cases_vs_std.png")
-    # plt.show()
-    plt.close()
-
-        
+        axs[1, 0].plot(
+            std_values,
+            corr_values,
+            label=naming_dict[case_name],
+            marker="o",
+        )
+        axs[1, 1].plot(
+            std_values,
+            avg_reward_values,
+            label=naming_dict[case_name],
+            marker="o",
+        )
+        axs[1, 1].fill_between(
+            std_values,
+            np.array(avg_reward_values) - np.array(se_avg_margin_values),
+            np.array(avg_reward_values) + np.array(se_avg_margin_values),
+            alpha=0.2
+        )
+    # No titles but axis names
+    axs[0, 0].set_ylabel("Average Margin")
+    axs[0, 1].set_ylabel("SD of Margin")
+    axs[1, 0].set_ylabel("Correlation of Margins")
+    axs[1, 1].set_ylabel("Average Reward")
+    for ax in axs.flat:
+        ax.set_xlabel("$\\sigma$")
+        ax.grid()
+        ax.legend()
+    plt.tight_layout()
+    plt.savefig("../competition_analysis_2/summary_all_cases_comp_2.png")
 
 
 if __name__ == "__main__":
-    results_by_case = {}
+    case_results = {}
     for case_name in cases_dict.keys():
-        results_by_case[case_name] = analyse_case(case_name)
+        case_results[case_name] = analyse_case(case_name)
 
-    plot_results_by_case(results_by_case)
+    plot_summary_margins_vs_corr_and_noise(case_results)
+    plot_summary_all_cases(case_results)

@@ -50,9 +50,11 @@ def get_agent(agent_name):
 
 if __name__ == "__main__":
     # Increase the font size for better readability
-    plt.rcParams.update({"font.size": 14})
+    # Set axis label size
+    plt.rcParams.update({'font.size': 16})
+    plt.rcParams.update({'axes.labelsize': 19, 'legend.fontsize': 19, 'axes.titlesize':19})
 
-    agent_name = "ucb_u"  # Change to "ucb_u" or "uts" to test other agents
+    agent_name = "epsilon_greedy"  # Change to "ucb_u" or "uts" to test other agents
 
     NO_ITERATIONS = 500
     NOISE_LEVEL = 0.02
@@ -77,7 +79,7 @@ if __name__ == "__main__":
     fig, axs = plt.subplots(1, 2, figsize=(14, 4))
     # Plot stationary actions and the optimal max action
     axs[0].plot(
-        stationary_results["actions"], label="Agent Actions", color="blue", alpha=0.6
+        stationary_results["actions"], label="Agent Actions", color='blue', alpha=0.6
     )
     optimal_action = stationary_results["max_action"]
     axs[0].axhline(
@@ -91,7 +93,7 @@ if __name__ == "__main__":
     axs[0].set_ylim(0, 1)
 
     # Add labels
-    axs[0].set_title("Stationary Environment")
+    axs[0].set_title("Stationary Testcase")
     axs[0].set_xlabel("Iteration")
     axs[0].set_ylabel("Action")
     axs[0].legend()
@@ -108,7 +110,7 @@ if __name__ == "__main__":
     # Add labels
     axs[1].set_xlabel("Iteration")
     axs[1].set_ylabel("Action")
-    axs[1].set_title("Non-Stationary Environment")
+    axs[1].set_title("Nonstationary Testcase")
     axs[1].legend()
     axs[1].grid()
     plt.tight_layout()

@@ -54,8 +54,8 @@ rename_map = {
 
 if __name__ == "__main__":
     # DEFINITION OF ANALYSIS PARAMETERS
-    agent_name = "epsilon_greedy"  # Change to "epsilon_greedy" for Epsilon-Greedy agent
-    case = "nonstationary"
+    agent_name = "uts"  # Change to "epsilon_greedy" for Epsilon-Greedy agent
+    case = "average"
     method = "squared"
     no_samples = 512  # Number of samples to evaluate
     offset = 0
@@ -118,7 +118,7 @@ if __name__ == "__main__":
                 ax[j, i].axis("off")
 
     plt.tight_layout()
-    output_dir = "../pgp_analysis/"
+    output_dir = "../pgp_analysis_contabo/"
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(
         output_dir, f"pdp_gp_{agent_name}_{case}_{method}.png"

@@ -14,7 +14,7 @@ PARAMS = {
     "mu": 0.25,
     "a_0": -5.0,
     "stds": [0, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1],
-    "correlations": [-0.8, 0.0, 0.8],
+    "correlations": [ 0.0,],
 }
 MIN_NO_SIMS = 20
 MAX_NO_SIMS = 100
@@ -23,7 +23,7 @@ MIN_MARGIN_ACCURACY = (
 )
 ITERATIONS = 2000
 ITERATIONS_PLOT = 2000
-RECREATE_RESULTS = True  # Whether to recreate results even if they exist
+RECREATE_RESULTS = False  # Whether to recreate results even if they exist
 
 
 def run_noise_correlation_case(name, std, corr):
